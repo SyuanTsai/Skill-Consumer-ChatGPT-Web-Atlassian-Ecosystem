@@ -175,9 +175,16 @@ function Write-DeterministicZip {
     try {
         $zip = [System.IO.Compression.ZipArchive]::new($stream, [System.IO.Compression.ZipArchiveMode]::Create, $true)
         try {
-            $ordered = @($Files | Sort-Object -Property { [string]$_.$PrefixProperty } -CaseSensitive)
-            foreach ($file in $ordered) {
-                $entry = $zip.CreateEntry([string]$file.$PrefixProperty, [System.IO.Compression.CompressionLevel]::Optimal)
+            $byPath = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
+            foreach ($file in $Files) {
+                $name = [string]$file.$PrefixProperty
+                if (-not $byPath.TryAdd($name, $file)) { throw "ZIP input contains a duplicate path: $name" }
+            }
+            [string[]]$orderedPaths = @($byPath.Keys)
+            [System.Array]::Sort($orderedPaths, [System.StringComparer]::Ordinal)
+            foreach ($name in $orderedPaths) {
+                $file = $byPath[$name]
+                $entry = $zip.CreateEntry($name, [System.IO.Compression.CompressionLevel]::Optimal)
                 $entry.LastWriteTime = [System.DateTimeOffset]::new(1980, 1, 1, 0, 0, 0, [System.TimeSpan]::Zero)
                 $destination = $entry.Open()
                 try { $destination.Write([byte[]]$file.bytes, 0, ([byte[]]$file.bytes).Length) }
@@ -269,7 +276,11 @@ function Invoke-LocalLoaderReadback {
         if (-not $actualPaths.Contains($expectedPath)) { throw "Local loader omitted an uploaded path: $expectedPath" }
     }
     if ($files.Count -eq 0 -or @($files | Where-Object { $_.path -ceq 'SKILL.md' }).Count -ne 1) { throw 'Local loader readback must contain exactly one SKILL.md.' }
-    return @($files.ToArray() | Sort-Object -Property path -CaseSensitive)
+    $byPath = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
+    foreach ($file in $files) { $byPath.Add([string]$file.path, $file) }
+    [string[]]$orderedPaths = @($byPath.Keys)
+    [System.Array]::Sort($orderedPaths, [System.StringComparer]::Ordinal)
+    return @($orderedPaths | ForEach-Object { $byPath[$_] })
 }
 
 function Remove-OwnedStage {

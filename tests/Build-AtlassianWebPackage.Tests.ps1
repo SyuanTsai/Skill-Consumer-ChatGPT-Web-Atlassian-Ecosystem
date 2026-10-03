@@ -455,6 +455,59 @@ function Invoke-AtlassianBuilder {
         finally { $readbackArchive.Dispose() }
     }
 
+    # Scenario: The same Unicode paths are packaged under Windows cultures with different collation rules.
+    # Purpose: Keep ZIP entry order and artifact bytes stable for a pinned package.
+    It 'UnitT46_Writes Unicode ZIP entries in ordinal order across cultures' {
+        $functionText = Get-BuilderFunctionDefinitions -Names @('Write-DeterministicZip')
+        . ([scriptblock]::Create($functionText))
+        $files = @(
+            [pscustomobject]@{ path = 'ä.txt'; bytes = [System.Text.Encoding]::UTF8.GetBytes('umlaut') }
+            [pscustomobject]@{ path = 'z.txt'; bytes = [System.Text.Encoding]::UTF8.GetBytes('zed') }
+        )
+        $originalCulture = [System.Threading.Thread]::CurrentThread.CurrentCulture
+        $hashes = @()
+        try {
+            foreach ($cultureName in @('en-US', 'sv-SE')) {
+                [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::GetCultureInfo($cultureName)
+                $archivePath = Join-Path $TestDrive ("ordinal-$cultureName-$([guid]::NewGuid().ToString('N')).zip")
+                Write-DeterministicZip -Path $archivePath -Files $files -PrefixProperty 'path'
+                $archive = [System.IO.Compression.ZipFile]::OpenRead($archivePath)
+                try { @($archive.Entries | ForEach-Object FullName) | Should -Be @('z.txt', 'ä.txt') }
+                finally { $archive.Dispose() }
+                $hashes += (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash
+            }
+        }
+        finally { [System.Threading.Thread]::CurrentThread.CurrentCulture = $originalCulture }
+        $hashes[0] | Should -Be $hashes[1]
+    }
+
+    # Scenario: A local loader reads the same Unicode package under different Windows cultures.
+    # Purpose: Keep the readback inventory order stable in the generated manifest.
+    It 'UnitT47_Returns loader readback files in ordinal order across cultures' {
+        $functionText = Get-BuilderFunctionDefinitions -Names @(
+            'Get-Sha256Bytes', 'Assert-SafePortablePath', 'Read-ZipEntryBytes',
+            'Read-InstalledFileBytes', 'Invoke-LocalLoaderReadback', 'Write-DeterministicZip'
+        )
+        . ([scriptblock]::Create($functionText))
+        $files = @(
+            [pscustomobject]@{ path = 'SKILL.md'; bytes = [System.Text.Encoding]::UTF8.GetBytes('skill') }
+            [pscustomobject]@{ path = 'ä.txt'; bytes = [System.Text.Encoding]::UTF8.GetBytes('umlaut') }
+            [pscustomobject]@{ path = 'z.txt'; bytes = [System.Text.Encoding]::UTF8.GetBytes('zed') }
+        )
+        $originalCulture = [System.Threading.Thread]::CurrentThread.CurrentCulture
+        try {
+            foreach ($cultureName in @('en-US', 'sv-SE')) {
+                [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::GetCultureInfo($cultureName)
+                $archivePath = Join-Path $TestDrive ("loader-$cultureName-$([guid]::NewGuid().ToString('N')).zip")
+                $installRoot = Join-Path $TestDrive ("loader-install-$cultureName-$([guid]::NewGuid().ToString('N'))")
+                Write-DeterministicZip -Path $archivePath -Files $files -PrefixProperty 'path'
+                $readback = @(Invoke-LocalLoaderReadback -UploadPath $archivePath -InstallRoot $installRoot -SkillId 'work-with-jira')
+                @($readback | ForEach-Object path) | Should -Be @('SKILL.md', 'z.txt', 'ä.txt')
+            }
+        }
+        finally { [System.Threading.Thread]::CurrentThread.CurrentCulture = $originalCulture }
+    }
+
     # Scenario: Two Catalog or Lock records claim the same stable Skill ID.
     # Purpose: Prevent ambiguous first-wins or last-wins selection.
     It 'UnitT50_Fails closed on a duplicate stable Skill ID' {
