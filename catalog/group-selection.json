@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "consumerId": "chatgpt-web-atlassian-ecosystem",
   "source": {
     "id": "atlassian-ecosystem",
@@ -10,21 +10,10 @@
   ],
   "authority": {
     "repository": "https://github.com/SyuanTsai/SyuanTsai-AI-Instructions.git",
+    "commit": "b632881a827eacea12d46178f89dd0841956915e",
     "catalogPath": "catalog/skills-catalog.json",
     "sourcePinsPath": "catalog/skills-catalog.sources.json",
-    "lockPath": "catalog/skills-catalog-lock.json",
-    "production": {
-      "commit": "a403abdf038a3346d775431a6908a71cc3d35a5b",
-      "state": "current-production-legacy-v1",
-      "canonicalV2Approved": false
-    },
-    "candidate": {
-      "commit": "117fa5c3bfa57afcfa0c5e1cfe3dfcb517e8a002",
-      "state": "unmerged-exploration-only",
-      "merged": false,
-      "approved": false,
-      "mayReplaceProduction": false
-    }
+    "lockPath": "catalog/skills-catalog-lock.json"
   },
   "packageOwnership": {
     "sourcePathPattern": "skills/<skill-id>",
@@ -32,6 +21,8 @@
     "sourceRevisionResolution": "central-lock-only"
   },
   "webAcceptance": {
-    "work-with-jira": "blocked-by-SYP-159"
+    "host": "chatgpt-web-work",
+    "localLoaderRoundtrip": "required",
+    "hostUpload": "separate-user-action"
   }
 }
