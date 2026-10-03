@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "host": "chatgpt-web-work",
+  "skillId": "work-with-jira",
+  "sourceAuthority": "central-lock-only",
+  "upload": {
+    "root": "",
+    "inventoryPathBasis": "repository-relative-source-path"
+  },
+  "projection": {
+    "root": "work-with-jira",
+    "inventoryPathBasis": "work-with-jira-relative-path"
+  },
+  "loader": {
+    "kind": "local-filesystem-roundtrip",
+    "existingOutput": "refuse"
+  },
+  "readback": {
+    "root": "work-with-jira",
+    "inventoryPathBasis": "work-with-jira-relative-path"
+  }
+}
