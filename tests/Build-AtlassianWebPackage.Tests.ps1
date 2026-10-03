@@ -291,6 +291,30 @@ function Invoke-AtlassianBuilder {
         (Get-FileHash -LiteralPath (Join-Path $firstPath 'readback.zip') -Algorithm SHA256).Hash | Should -Be (Get-FileHash -LiteralPath (Join-Path $secondPath 'readback.zip') -Algorithm SHA256).Hash
     }
 
+    # Scenario: The selected central repository is cloned through GitHub SSH with the same owner and repository.
+    # Purpose: Accept the user's normal central checkout while still binding the immutable Lock to that repository.
+    It 'UnitT15_Builds from the equivalent GitHub SSH central origin' {
+        $fixture = New-AtlassianFixture
+        $null = Invoke-TestGit $fixture.centralPath @('remote', 'set-url', 'origin', 'git@github.com:SyuanTsai/SyuanTsai-AI-Instructions.git')
+        $outputPath = Join-Path $fixture.root 'out'
+        $result = Invoke-AtlassianBuilder $fixture $outputPath
+        $result.exitCode | Should -Be 0 -Because $result.output
+        $manifest = Get-Content -Raw -LiteralPath (Join-Path $outputPath 'package-manifest.json') | ConvertFrom-Json
+        $manifest.centralAuthority.commit | Should -Match '^[0-9a-f]{40}$'
+    }
+
+    # Scenario: The central checkout has an SSH origin for a different GitHub repository.
+    # Purpose: Keep repository identity validation when SSH is accepted as a transport.
+    It 'UnitT16_Rejects a different GitHub SSH central origin' {
+        $fixture = New-AtlassianFixture
+        $null = Invoke-TestGit $fixture.centralPath @('remote', 'set-url', 'origin', 'git@github.com:example/wrong-repository.git')
+        $outputPath = Join-Path $fixture.root 'out'
+        $result = Invoke-AtlassianBuilder $fixture $outputPath
+        $result.exitCode | Should -Not -Be 0
+        $result.output | Should -Match 'origin'
+        Test-Path -LiteralPath $outputPath | Should -BeFalse
+    }
+
     # Scenario: The central Lock content hash no longer describes the immutable package archive.
     # Purpose: Stop stale or substituted Skill content before writing a package output.
     It 'UnitT20_Fails closed on a stale source content hash' {

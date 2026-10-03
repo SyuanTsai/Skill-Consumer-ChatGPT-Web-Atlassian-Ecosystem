@@ -6,7 +6,7 @@ The one-item allowlist is defined in `catalog/group-selection.json`. The conditi
 
 ## Build and read back locally
 
-Use Windows with current stable PowerShell 7 and Git. The central clone must have the immutable authority commit available in its object database and its `origin` must identify the configured central repository.
+Use Windows with current stable PowerShell 7 and Git. The central clone must have the immutable authority commit available in its object database and its HTTPS or canonical GitHub SSH `origin` must identify the configured central repository.
 
 ```powershell
 pwsh -NoProfile -File .\scripts\build-atlassian-web-package.ps1 `

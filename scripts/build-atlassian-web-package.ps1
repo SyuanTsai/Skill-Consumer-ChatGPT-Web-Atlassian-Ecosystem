@@ -97,9 +97,14 @@ function Assert-FullCommit {
 }
 
 function Normalize-GitHubRepositoryUrl {
-    param([object] $Value, [string] $Context)
+    param([object] $Value, [string] $Context, [switch] $AllowGitSsh)
+    $candidate = [string]$Value
+    if ($AllowGitSsh -and $Value -is [string]) {
+        $sshOrigin = [System.Text.RegularExpressions.Regex]::Match($candidate, '^git@github\.com:([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)$')
+        if ($sshOrigin.Success) { $candidate = "https://github.com/$($sshOrigin.Groups[1].Value)/$($sshOrigin.Groups[2].Value)" }
+    }
     $uri = $null
-    if ($Value -isnot [string] -or -not [System.Uri]::TryCreate([string]$Value, [System.UriKind]::Absolute, [ref]$uri) -or $uri.Scheme -cne 'https' -or $uri.Host -cne 'github.com') {
+    if ($Value -isnot [string] -or -not [System.Uri]::TryCreate($candidate, [System.UriKind]::Absolute, [ref]$uri) -or $uri.Scheme -cne 'https' -or $uri.Host -cne 'github.com') {
         throw "$Context must be a GitHub HTTPS repository URL."
     }
     $path = $uri.AbsolutePath.Trim('/')
@@ -308,7 +313,7 @@ if ([string]$selection.authority.catalogPath -cne 'catalog/skills-catalog.json' 
     throw 'Central authority paths do not match the canonical Catalog, source pins, and Lock.'
 }
 $origin = Invoke-GitText -RepositoryPath $centralFullPath -Arguments @('remote', 'get-url', 'origin')
-$originUrl = Normalize-GitHubRepositoryUrl -Value $origin -Context 'Central repository origin'
+$originUrl = Normalize-GitHubRepositoryUrl -Value $origin -Context 'Central repository origin' -AllowGitSsh
 if ($originUrl.normalized -cne $authorityUrl.normalized) { throw 'The central repository origin does not match the selected authority.' }
 $null = Invoke-GitBytes -RepositoryPath $centralFullPath -Arguments @('cat-file', '-e', "$($selection.authority.commit)^{commit}")
 $catalogBytes = Invoke-GitBytes -RepositoryPath $centralFullPath -Arguments @('show', "$($selection.authority.commit):$($selection.authority.catalogPath)")
